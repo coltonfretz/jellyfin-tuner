@@ -2899,14 +2899,35 @@
             svg.setAttribute('viewBox', '0 0 24 24');
             svg.setAttribute('aria-hidden', 'true');
             svg.setAttribute('class', 'MuiSvgIcon-root MuiSvgIcon-fontSizeMedium');
+            // MUI styles its icons through generated css-* classes this clone doesn't get, so the
+            // fish drew in the SVG default black on the dark menu. Take the text color like JE's icon.
+            svg.setAttribute('fill', 'currentColor');
+            svg.style.cssText = 'width:1em;height:1em;font-size:1.5rem;flex-shrink:0';
             svg.innerHTML = `<path fill-rule="evenodd" d="${FISH_PATH}"/>`;
             icon.replaceWith(svg);
         }
         const text = link.querySelector('.MuiListItemText-primary');
         if (text) text.textContent = 'SoggyCards';
-        link.addEventListener('click', () => {
+        link.addEventListener('click', (e) => {
             // Not a real MenuItem, so nothing closes the menu: click its backdrop.
             document.getElementById('app-user-menu')?.querySelector(':scope > .MuiBackdrop-root')?.click();
+            // Sign in for them (SoggyCards 0.28.0): SoggyCards checks this browser's Jellyfin token
+            // with Jellyfin and answers a one-time 60 s code, which the new tab gets in its #fragment.
+            // The token itself never goes in a URL (history keeps URLs; Jellyfin tokens don't expire).
+            // The tab opens now, inside the click, or popup blockers stop it after the await.
+            const token = window.ApiClient && ApiClient.accessToken && ApiClient.accessToken();
+            if (!token) return; // plain link: SoggyCards asks for a password
+            const tab = window.open('', '_blank');
+            if (!tab) return;
+            e.preventDefault();
+            tab.opener = null;
+            fetch(SOGGY_URL + 'api/handoff', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token })
+            }).then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((j) => {
+                tab.location.replace(SOGGY_URL + (j.code ? '#fz=' + encodeURIComponent(j.code) : ''));
+            });
         });
         je.insertAdjacentElement('afterend', link);
     }
