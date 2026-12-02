@@ -2879,6 +2879,38 @@
         if (je && je.textContent !== 'Extras') je.textContent = 'Extras';
     }
 
+    // A "SoggyCards" entry under Extras in the avatar menu, opening the fish card game
+    // (a friend app on its own site) in a new tab. Built the way Jellyfin Enhanced builds
+    // Extras: a clone of the menu's own item, so it keeps MUI's look.
+    const SOGGY_URL = 'https://soggy.fretzflix.duckdns.org/';
+    const FISH_PATH = 'M22 12c-2-3.6-5-5.5-8.5-5.5S8.3 8.4 7 10.2L3 7v10l4-3.2c1.3 1.8 3.5 3.7 6.5 3.7S20 15.6 22 12zM17 10.5a1 1 0 1 0 0 2 1 1 0 1 0 0-2z';
+    function injectSoggyLink() {
+        if (document.getElementById('tnrSoggyMenuLink')) return;
+        const je = document.getElementById('jellyfinEnhancedUserMenuLink');
+        if (!je) return;
+        const link = je.cloneNode(true); // cloneNode drops JE's click handler
+        link.id = 'tnrSoggyMenuLink';
+        link.href = SOGGY_URL;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        const icon = link.querySelector('.material-icons, svg');
+        if (icon) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('class', 'MuiSvgIcon-root MuiSvgIcon-fontSizeMedium');
+            svg.innerHTML = `<path fill-rule="evenodd" d="${FISH_PATH}"/>`;
+            icon.replaceWith(svg);
+        }
+        const text = link.querySelector('.MuiListItemText-primary');
+        if (text) text.textContent = 'SoggyCards';
+        link.addEventListener('click', () => {
+            // Not a real MenuItem, so nothing closes the menu: click its backdrop.
+            document.getElementById('app-user-menu')?.querySelector(':scope > .MuiBackdrop-root')?.click();
+        });
+        je.insertAdjacentElement('afterend', link);
+    }
+
     // =====================================================================
     // Boot
     // =====================================================================
@@ -2918,7 +2950,7 @@
         let pending = false;
         new MutationObserver(() => {
             if (pending) return; pending = true;
-            requestAnimationFrame(() => { pending = false; injectNav(); injectTopBar(); injectSeasonal(); relabelCollectionPlaylists(); relabelPlainNames(); catchMusicRoute(); hideStrayPages(); injectSections(); styleNetworks(); injectSearchRequest(); injectAppsRow(); });
+            requestAnimationFrame(() => { pending = false; injectNav(); injectTopBar(); injectSeasonal(); relabelCollectionPlaylists(); relabelPlainNames(); injectSoggyLink(); catchMusicRoute(); hideStrayPages(); injectSections(); styleNetworks(); injectSearchRequest(); injectAppsRow(); });
         }).observe(document.body, { childList: true, subtree: true });
         // The tab title lives in <head>, which the body observer doesn't see.
         new MutationObserver(keepOurTitle).observe(document.head, { childList: true, subtree: true, characterData: true });
