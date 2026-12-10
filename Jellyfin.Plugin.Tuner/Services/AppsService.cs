@@ -21,7 +21,7 @@ namespace Jellyfin.Plugin.Tuner.Services;
 /// </summary>
 public class AppsService
 {
-    public static readonly string[] DeviceKinds = { "android", "iphone", "windows", "mac", "linux", "tv" };
+    public static readonly string[] DeviceKinds = { "android", "iphone", "windows", "mac", "linux", "tv", "watch" };
 
     private static readonly TimeSpan Fresh = TimeSpan.FromHours(6);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(15);
@@ -43,7 +43,7 @@ public class AppsService
 
     public record DeviceLink(string Url, string? Version, bool Test, string? File);
 
-    public record AppView(string Name, string Note, string[] Devices, bool WebApp, string Url, Dictionary<string, DeviceLink> Links);
+    public record AppView(string Name, string Note, string[] Devices, bool WebApp, string Url, Dictionary<string, DeviceLink> Links, string[] Steps);
 
     public async Task<List<AppView>> ResolveAsync(IEnumerable<AppLink> apps, CancellationToken ct)
     {
@@ -79,7 +79,11 @@ public class AppsService
                 }
             }
 
-            result.Add(new AppView(app.Name.Trim(), (app.Note ?? string.Empty).Trim(), devices, app.WebApp, url.AbsoluteUri, links));
+            var steps = (app.Steps ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Take(20)
+                .ToArray();
+            result.Add(new AppView(app.Name.Trim(), (app.Note ?? string.Empty).Trim(), devices, app.WebApp, url.AbsoluteUri, links, steps));
         }
 
         return result;

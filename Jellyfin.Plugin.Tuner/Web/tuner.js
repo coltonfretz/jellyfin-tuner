@@ -1546,10 +1546,19 @@
     };
     const DEVICE_GROUP = {
         android: 'Android phones and tablets', iphone: 'iPhone and iPad', windows: 'Windows',
-        mac: 'Mac', linux: 'Linux', tv: 'TVs',
+        mac: 'Mac', linux: 'Linux', tv: 'TVs', watch: 'Wear OS watches',
     };
     // Button labels when one app has a different download per device.
-    const DEVICE_SHORT = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux', tv: 'TV' };
+    const DEVICE_SHORT = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux', tv: 'TV', watch: 'Watch' };
+    // A watch never opens this page: its apps go on from the phone, so an Android phone
+    // sees them with its own (Fretzpod Watch installs from Fretzpod's Android app).
+    const forHere = (app, here) => app.devices.indexOf(here) >= 0 || (here === 'android' && app.devices.indexOf('watch') >= 0);
+
+    // "Step by step" under an app (the admin's Steps, one per line), closed until asked for.
+    function stepsBlock(steps) {
+        if (!steps || !steps.length) return '';
+        return `<details class="tnr-app-steps"><summary>Step by step</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
+    }
     const andList = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 
     function thisDevice() {
@@ -1599,16 +1608,18 @@
         if (/play\.google\.com/i.test(url)) return 'Get it on Google Play';
         if (/apps\.apple\.com/i.test(url)) return 'Get it on the App Store';
         if (/amazon\.[a-z.]+\//i.test(url)) return 'Get it from Amazon';
-        if (file && file.file) return 'Download';
+        if ((file && file.file) || /\.apk(\?|#|$)/i.test(url)) return 'Download';
         if (/\/releases(\/|$)/i.test(url)) return 'See downloads';
         return 'Open';
     }
     const versionLine = (file) => `Version ${esc(file.version.replace(/^v(?=\d)/i, ''))}${file.test ? ', a test version' : ''}`;
 
     // One app as a card, for the device this page is on.
-    function appEntry(app, device, big) {
+    // same: an app above with the same download (Fretzpod Watch goes on through the Fretzpod
+    // app), so the button names that app rather than repeat its Download.
+    function appEntry(app, device, big, same) {
         const { url, file } = target(app, device);
-        const action = actionFor(url, file);
+        const action = same ? 'Get ' + same.name : actionFor(url, file);
         const lines = [];
         if (app.note) lines.push(esc(app.note));
         // Tags are usually "v2.1.0"; "Version v2.1.0" reads oddly.
@@ -1621,6 +1632,7 @@
             <div class="tnr-app-text"><div class="tnr-app-name">${esc(app.name)}${badge ? ` <span class="tnr-app-badge">${esc(badge)}</span>` : ''}</div>
             ${lines.map((l) => `<div class="tnr-app-line">${l}</div>`).join('')}</div>
             <a class="tnr-app-go${big ? ' raised button-submit emby-button' : ''}" href="${esc(url)}" target="_blank" rel="noopener">${esc(action)}</a>
+            ${big ? stepsBlock(app.steps) : ''}
         </div>`;
     }
 
@@ -1651,6 +1663,7 @@
             <div class="tnr-app-text"><div class="tnr-app-name">${esc(name)}</div>
             ${lines.map((l) => `<div class="tnr-app-line">${l}</div>`).join('')}</div>
             <div class="tnr-app-gos">${buttons.join('')}</div>
+            ${stepsBlock((parts.find((p) => p.app.steps && p.app.steps.length) || { app: {} }).app.steps)}
         </div>`;
     }
 
@@ -1663,7 +1676,7 @@
         }
         const here = thisDevice();
         const apps = data.apps || [];
-        const mine = here ? apps.filter((a) => a.devices.indexOf(here) >= 0) : [];
+        const mine = here ? apps.filter((a) => forHere(a, here)) : [];
         // Other devices: each app once, in the admin's order (2026-11-10: grouping by device
         // listed an Android + iPhone app like Fretzpod twice). Entries with the same name
         // (Jellify's Android and iPhone store pages are two entries) share one row. An app
@@ -1678,7 +1691,8 @@
         });
         let html = '<div class="tnr-apps">';
         if (mine.length) {
-            html += `<h2 class="tnr-apps-head">For ${esc(DEVICE_HERE[here])}</h2>` + mine.map((a) => appEntry(a, here, true)).join('');
+            html += `<h2 class="tnr-apps-head">For ${esc(DEVICE_HERE[here])}</h2>` + mine.map((a, i) => appEntry(a, here, true,
+                mine.slice(0, i).find((b) => target(b, here).url === target(a, here).url))).join('');
         } else {
             html += `<div class="tnr-empty">${here ? `Nothing here for ${esc(DEVICE_HERE[here])} yet.` : 'Pick your device below.'}</div>`;
         }

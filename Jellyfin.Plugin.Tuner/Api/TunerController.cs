@@ -356,6 +356,7 @@ public class TunerController : ControllerBase
                 devices = a.Devices,
                 webApp = a.WebApp,
                 url = a.Url,
+                steps = a.Steps,
                 links = a.Links.ToDictionary(l => l.Key, l => new { url = l.Value.Url, version = l.Value.Version, test = l.Value.Test, file = l.Value.File }),
             }),
         });

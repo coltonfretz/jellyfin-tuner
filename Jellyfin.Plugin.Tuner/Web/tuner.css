@@ -150,6 +150,11 @@ a.tnr-app-go.button-submit { display: inline-block; width: auto; padding: .7em 1
 .tnr-app-gos { flex: 0 0 auto; margin: .2em 0; }
 .tnr-app-gos .tnr-app-go + .tnr-app-go { margin-left: 1em; }
 .tnr-apps-more { margin-top: 1.6em; }
+/* Step by step: the full width of the card, under the name and the button. */
+.tnr-app-steps { flex: 1 1 100%; margin: .5em 0 .1em; }
+.tnr-app-steps > summary { cursor: pointer; font-weight: 500; padding: .3em 0; }
+.tnr-app-steps ol { margin: .4em 0 .2em; padding-left: 1.6em; line-height: 1.5; }
+.tnr-app-steps li { margin: .35em 0; }
 .tnr-apps-more > summary { cursor: pointer; font-size: 1.1em; font-weight: 500; padding: .4em 0; }
 
 /* Jellyfin's backdrop art (an item page, or Jellyfin Enhanced's random-item dice) covers the

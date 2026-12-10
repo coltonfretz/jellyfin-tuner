@@ -14,7 +14,8 @@ public class AppLink
 
     /// <summary>
     /// Devices it's for, comma-separated: android, iphone (iPhone and iPad), windows, mac,
-    /// linux, tv. The page shows an app first on a device in this list, and under
+    /// linux, tv, watch (Wear OS; shown to Android phones too, since a watch app goes on
+    /// from the phone). The page shows an app first on a device in this list, and under
     /// "Other devices" for the rest.
     /// </summary>
     public string Devices { get; set; } = string.Empty;
@@ -46,4 +47,11 @@ public class AppLink
     /// it on the home screen, since there's no store button to press.
     /// </summary>
     public bool WebApp { get; set; }
+
+    /// <summary>
+    /// How to install it, one step per line, shown as a numbered "Step by step" under the app.
+    /// WHY: apps from outside the stores (an APK, a watch app) take a few screens people
+    /// haven't seen before, and the page is where they look (2026-12, Get the apps).
+    /// </summary>
+    public string Steps { get; set; } = string.Empty;
 }

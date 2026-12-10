@@ -305,7 +305,7 @@
                 showTab(page.querySelector('.tnr-cfg-tab[data-tab="' + saved + '"]') ? saved : 'sources');
 
                 // ---- Apps tab ----
-                var DEVICES = [['android', 'Android'], ['iphone', 'iPhone and iPad'], ['windows', 'Windows'], ['mac', 'Mac'], ['linux', 'Linux'], ['tv', 'TV']];
+                var DEVICES = [['android', 'Android'], ['iphone', 'iPhone and iPad'], ['windows', 'Windows'], ['mac', 'Mac'], ['linux', 'Linux'], ['tv', 'TV'], ['watch', 'Wear OS watch']];
                 var appsBox = page.querySelector('#tnrApps');
                 function escAttr(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
                 // The two GitHub options only mean something for a GitHub project address.
@@ -329,6 +329,8 @@
                         }).join('') + '</div>' +
                         '<div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" class="tnr-cfg-web"' + (app.WebApp ? ' checked' : '') + ' />' +
                         '<span>Web app: on phones, show how to add it to the home screen</span></label></div>' +
+                        '<div class="inputContainer"><textarea is="emby-textarea" class="tnr-cfg-steps" label="Step by step" rows="4">' + escAttr(app.Steps) + '</textarea>' +
+                        '<div class="fieldDescription">Optional: how to install it, one step per line. People see them as numbered steps under the app.</div></div>' +
                         '<div class="tnr-cfg-gh">' +
                         '<div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" class="tnr-cfg-test"' + (app.TestVersions ? ' checked' : '') + ' />' +
                         '<span>Count test versions (prereleases) as the newest</span></label></div>' +
@@ -358,6 +360,7 @@
                             Url: url,
                             Devices: devices.join(','),
                             WebApp: box.querySelector('.tnr-cfg-web').checked,
+                            Steps: box.querySelector('.tnr-cfg-steps').value.trim(),
                             TestVersions: isGitHub(url) && box.querySelector('.tnr-cfg-test').checked,
                             Pinned: isGitHub(url) && box.querySelector('.tnr-cfg-pin').checked
                         };
