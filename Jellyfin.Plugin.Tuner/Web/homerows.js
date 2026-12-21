@@ -403,6 +403,13 @@
         return 'other';
     }
 
+    // classList.add() counts as a change even when the class is already there, and the watcher
+    // below re-arranges on class changes: without this check arrange() set itself off again
+    // every 150 ms for as long as the home page was open (found 2026-12-21).
+    function addClass(el, name) {
+        if (!el.classList.contains(name)) el.classList.add(name);
+    }
+
     function arrange(container) {
         if (document.documentElement.classList.contains('layout-tv')) return;
         // Latest rows live together in one wrapper; flatten it so each can move on its own.
@@ -411,7 +418,7 @@
             const latest = Array.from(sec.children).filter((r) => r.classList.contains('verticalSection')
                 && r.querySelector('a.sectionTitleTextButton[href*="topParentId="]'));
             if (!sec.classList.contains('verticalSection') && latest.length && latest.length === sec.children.length) {
-                sec.classList.add('tnr-flat');
+                addClass(sec, 'tnr-flat');
                 latest.forEach((r) => units.push(r));
             } else {
                 units.push(sec);
@@ -427,8 +434,11 @@
         }
         const pos = new Map(out.map((x, i) => [x.u, i]));
         // Hidden rows keep Jellyfin's order after the shown ones; they take no space.
-        units.forEach((u, i) => { u.style.order = String(pos.has(u) ? pos.get(u) : 100 + i); });
-        container.classList.add('tnr-arranged');
+        units.forEach((u, i) => {
+            const order = String(pos.has(u) ? pos.get(u) : 100 + i);
+            if (u.style.order !== order) u.style.order = order;
+        });
+        addClass(container, 'tnr-arranged');
     }
 
     let arrangeTimer = null;
