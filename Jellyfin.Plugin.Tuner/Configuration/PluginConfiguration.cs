@@ -50,6 +50,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public string AntennaNames { get; set; } = string.Empty;
 
     /// <summary>
+    /// Surf TV channels made from playlists: "number=name|playlist|MM-DD..MM-DD" separated by
+    /// semicolons. The playlist defaults to the channel's name, the dates to all year. See
+    /// <see cref="Services.ChannelService"/>.
+    /// </summary>
+    public string LibraryChannels { get; set; } = string.Empty;
+
+    /// <summary>
     /// Home page "Recently Added" rows load a deeper list and slide to the next screen of
     /// posters every <see cref="RotateSeconds"/>. WHY: people kept seeing the same few
     /// posters (or one re-tagged artist) every time they opened the app. Web clients only;

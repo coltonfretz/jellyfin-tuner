@@ -74,6 +74,10 @@
                         <input is="emby-input" type="text" id="AntennaNames" label="Antenna channel names" />
                         <div class="fieldDescription">Number=name pairs separated by semicolons, for example 12.1=NBC (WTLV).</div>
                     </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="LibraryChannels" label="Channels from playlists" />
+                        <div class="fieldDescription">Number=name|playlist|dates, separated by semicolons, for example 3=Holiday|Holiday Channel|12-01..01-01. The playlist plays shuffled around the clock, the same for everyone. Its picture is the logo. Leave out the dates for all year.</div>
+                    </div>
                     </div>
 
                     <div class="tnr-cfg-tab" data-tab="home" role="tabpanel">
@@ -286,7 +290,7 @@
         <script type="text/javascript">
             (function () {
                 var pluginId = '6d5e2f2a-5308-427c-9e34-42892a8fe0cc';
-                var text = ['RadioM3uUrl', 'JamendoClientId', 'JamendoKeepFolder', 'DispatcharrUrl', 'HdhomerunUrl', 'AntennaHidden', 'AntennaNames', 'Seasons', 'TvClassicsLibrary', 'MoviesClassicsLibrary', 'RequestUrl', 'BookshelfUrl', 'BooksReadUrl'];
+                var text = ['RadioM3uUrl', 'JamendoClientId', 'JamendoKeepFolder', 'DispatcharrUrl', 'HdhomerunUrl', 'AntennaHidden', 'AntennaNames', 'LibraryChannels', 'Seasons', 'TvClassicsLibrary', 'MoviesClassicsLibrary', 'RequestUrl', 'BookshelfUrl', 'BooksReadUrl'];
                 var page = document.querySelector('#TunerConfigPage');
 
                 // Tabs: the last one opened is remembered for this browser only.

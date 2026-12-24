@@ -27,12 +27,13 @@ public class TunerController : ControllerBase
     private readonly TvService _tv;
     private readonly HlsRelay _relay;
     private readonly AntennaService _antenna;
+    private readonly ChannelService _channels;
     private readonly SeasonService _seasons;
     private readonly AppsService _apps;
     private readonly IHttpClientFactory _http;
     private readonly ILogger<TunerController> _logger;
 
-    public TunerController(RadioCatalog radio, IcyMetadata icy, JamendoService jamendo, StreamTickets tickets, TvService tv, HlsRelay relay, AntennaService antenna, SeasonService seasons, AppsService apps, IHttpClientFactory http, ILogger<TunerController> logger)
+    public TunerController(RadioCatalog radio, IcyMetadata icy, JamendoService jamendo, StreamTickets tickets, TvService tv, HlsRelay relay, AntennaService antenna, ChannelService channels, SeasonService seasons, AppsService apps, IHttpClientFactory http, ILogger<TunerController> logger)
     {
         _radio = radio;
         _icy = icy;
@@ -41,6 +42,7 @@ public class TunerController : ControllerBase
         _tv = tv;
         _relay = relay;
         _antenna = antenna;
+        _channels = channels;
         _seasons = seasons;
         _apps = apps;
         _http = http;
@@ -93,7 +95,8 @@ public class TunerController : ControllerBase
     [Authorize]
     public async Task<ActionResult> Tv(CancellationToken ct)
     {
-        if (!_tv.Enabled && !_antenna.Enabled)
+        var library = _channels.Lineup();
+        if (!_tv.Enabled && !_antenna.Enabled && library.Count == 0)
         {
             return Ok(new { enabled = false });
         }
@@ -101,7 +104,22 @@ public class TunerController : ControllerBase
         var ticket = _tickets.Issue();
         var channels = new List<object>();
 
-        // Antenna first: real channel numbers (4.1 ... 59.3) sort ahead of the 101+ blocks.
+        // Channels made from playlists: single digits, below the antenna's.
+        foreach (var c in library)
+        {
+            channels.Add(new
+            {
+                number = c.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                name = c.Name,
+                group = _channels.Group,
+                kind = "library",
+                hasLogo = _channels.HasLogo(c.Number),
+                logo = $"Tuner/tv/library/{c.Number}/logo",
+                url = $"Tuner/tv/library/{c.Number}/index.m3u8",
+            });
+        }
+
+        // Then the antenna: real channel numbers (4.1 ... 59.3) sort ahead of the 101+ blocks.
         if (_antenna.Enabled)
         {
             foreach (var c in await _antenna.GetLineupAsync(ct).ConfigureAwait(false))
@@ -176,7 +194,74 @@ public class TunerController : ControllerBase
             }
         }
 
+        foreach (var c in _channels.Lineup())
+        {
+            result[c.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)] = Entry(_channels.NowNext(c));
+        }
+
         return Ok(result);
+    }
+
+    // ---- Channels made from playlists (see ChannelService) ----
+
+    [HttpGet("tv/library/{number:int}/schedule")]
+    [Authorize]
+    public ActionResult LibrarySchedule(int number)
+    {
+        var ch = _channels.Lineup().FirstOrDefault(c => c.Number == number);
+        return ch is null ? NotFound() : Ok(_channels.Upcoming(ch).Select(s => new { title = s.Title, start = s.Start, end = s.End }));
+    }
+
+    [HttpGet("tv/library/{number:int}/index.m3u8")]
+    [AllowAnonymous]
+    public async Task<ActionResult> LibraryPlaylist(int number, [FromQuery] string? t, CancellationToken ct)
+    {
+        if (!_tickets.IsValid(t))
+        {
+            return Forbid();
+        }
+
+        var playlist = await _channels.GetPlaylistAsync(number, t!, ct).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return playlist is null ? StatusCode(StatusCodes.Status503ServiceUnavailable) : Content(playlist, "application/vnd.apple.mpegurl");
+    }
+
+    [HttpGet("tv/library/{number:int}/{segment}")]
+    [AllowAnonymous]
+    public ActionResult LibrarySegment(int number, string segment, [FromQuery] string? t)
+    {
+        if (!_tickets.IsValid(t))
+        {
+            return Forbid();
+        }
+
+        var path = _channels.SegmentPath(number, segment);
+        if (path is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return PhysicalFile(path, "video/mp2t");
+    }
+
+    [HttpGet("tv/library/{number:int}/logo")]
+    [AllowAnonymous]
+    public ActionResult LibraryLogo(int number, [FromQuery] string? t)
+    {
+        if (!_tickets.IsValid(t))
+        {
+            return Forbid();
+        }
+
+        var path = _channels.LogoPath(number);
+        if (path is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return PhysicalFile(path, MediaBrowser.Model.Net.MimeTypes.GetMimeType(path));
     }
 
     // ---- Antenna (HDHomeRun via a per-channel live transcode; see AntennaService) ----

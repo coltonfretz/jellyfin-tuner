@@ -878,7 +878,8 @@
         opening: false,         // Surf just opened: the channel card is up until the picture plays
     };
 
-    const groupColor = (g) => GROUP_COLORS[g] || '#888780';
+    const LIBRARY_COLOR = '#C94F7C';   // channels made from playlists; their group is the server's name
+    const groupColor = (g) => GROUP_COLORS[g] || (T.channels.some((c) => c.kind === 'library' && c.group === g) ? LIBRARY_COLOR : '#888780');
     const tvLogo = (ch) => (ch && ch.hasLogo ? ApiClient.getUrl(ch.logo) + '?t=' + encodeURIComponent(T.ticket) : '');
     // Numbers come as strings ("4.1", "101"); older saved state may hold plain numbers.
     const sameNum = (a, b) => String(a) === String(b);
@@ -946,7 +947,10 @@
         clearTimeout(T.guideTimer);
         try { T.guide = await api('Tuner/tv/guide'); renderTvInfo(); } catch (e) { /* keep last */ }
         // Programs change on the half hour; five minutes keeps the bar honest without chatter.
-        if (S.active === 'tv') T.guideTimer = setTimeout(refreshGuide, 5 * 60 * 1000);
+        // Our own channels change at odd times and we know exactly when: look again right after.
+        const ends = T.channels.filter((c) => c.kind === 'library').map((c) => T.guide[String(c.number)])
+            .filter((g) => g && g.now).map((g) => new Date(g.now.end) - Date.now() + 1000);
+        if (S.active === 'tv') T.guideTimer = setTimeout(refreshGuide, Math.max(5000, Math.min(5 * 60 * 1000, ...ends)));
     }
 
     function nowNext(ch) {
@@ -1010,8 +1014,9 @@
     async function tvTune(i, viaRelay) {
         const ch = T.channels[i]; const v = $('.tnr-video');
         if (!ch || !v) return;
-        const antenna = ch.kind === 'antenna';
-        if (!antenna && !viaRelay && relayed().has(String(ch.number))) viaRelay = true;
+        const antenna = ch.kind === 'antenna', library = ch.kind === 'library';
+        const ours = antenna || library;   // made by the plugin: our address, no relay to fall back on
+        if (!ours && !viaRelay && relayed().has(String(ch.number))) viaRelay = true;
         // One thing playing at a time: TV takes over from radio.
         if (S.playing) stop();
         teardownVideo();
@@ -1020,7 +1025,7 @@
         store('tvlast', ch.number);
         setStatus('Tuning…');
         staticBlip();
-        const src = antenna ? ApiClient.getUrl(ch.url) + '?t=' + encodeURIComponent(T.ticket)
+        const src = ours ? ApiClient.getUrl(ch.url) + '?t=' + encodeURIComponent(T.ticket)
             : viaRelay ? ApiClient.getUrl(ch.relay) + '&t=' + encodeURIComponent(T.ticket) : ch.url;
         const nativeHls = v.canPlayType('application/vnd.apple.mpegurl');
         let Hls = null;
@@ -1035,7 +1040,7 @@
                 backBufferLength: 30,
                 // Antenna: the first request waits while the server tunes and encodes
                 // the first segment (3-6 s), longer than hls.js's default patience.
-                manifestLoadingTimeOut: antenna ? 20000 : 10000,
+                manifestLoadingTimeOut: ours ? 20000 : 10000,
                 liveSyncDurationCount: antenna ? 2 : 3,
             });
             T.hls = hls;
@@ -1045,6 +1050,10 @@
                 if (antenna) {
                     const code = data.response && data.response.code;
                     if (code === 429) { T.antenna = null; setStatus('Both antenna tuners are in use'); refreshLive().then(() => { if (T.hls === hls) setStatus(busyMessage()); }); } else setStatus(`${ch.name} isn't coming in right now`);
+                } else if (library && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                    // Stopped on the server (a laptop that slept, a restart): start it again,
+                    // but only if it had been playing, or a dead channel would loop forever.
+                    if (v.currentTime > 0) tvTune(i); else setStatus(`${ch.name} isn't available right now`);
                 } else if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !viaRelay) {
                     // Usually the CDN refusing a cross-origin request: go through the relay.
                     const r = relayed(); r.add(String(ch.number)); store('tvrelay', [...r]);
@@ -1059,7 +1068,7 @@
             hls.attachMedia(v);
         } else if (nativeHls) {
             v.src = src;
-            v.onerror = () => { if (!antenna && !viaRelay && T.playingIdx === i) tvTune(i, true); else setStatus(`${ch.name} isn't available right now`); };
+            v.onerror = () => { if (!ours && !viaRelay && T.playingIdx === i) tvTune(i, true); else setStatus(`${ch.name} isn't available right now`); };
             v.play().catch(() => setStatus('Press play'));
         } else {
             setStatus("This browser can't play live TV");
@@ -1294,8 +1303,8 @@
         // Category chips: jump to the first channel of a block.
         const cats = $('.tnr-cats');
         if (cats) {
-            const present = GROUP_ORDER.filter((g) => T.channels.some((c) => c.group === g))
-                .concat([...new Set(T.channels.map((c) => c.group))].filter((g) => !GROUP_ORDER.includes(g)));
+            const present = [...new Set(T.channels.filter((c) => c.kind === 'library').map((c) => c.group))].concat(GROUP_ORDER.filter((g) => T.channels.some((c) => c.group === g)))
+                .concat([...new Set(T.channels.filter((c) => c.kind !== 'library').map((c) => c.group))].filter((g) => !GROUP_ORDER.includes(g)));
             cats.innerHTML = present.map((g) => `<button class="tnr-cat ${g === ch.group ? 'on' : ''}" data-g="${esc(g)}" ${g === ch.group ? `style="background:${esc(groupColor(g))}"` : ''}>${esc(g)}</button>`).join('');
             cats.querySelectorAll('.tnr-cat[data-g]').forEach((b) => b.addEventListener('click', () => {
                 tvSelect(T.channels.findIndex((c) => c.group === b.dataset.g), true);

@@ -49,6 +49,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<TvService>();
         serviceCollection.AddSingleton<HlsRelay>();
         serviceCollection.AddSingleton<AntennaService>();
+        serviceCollection.AddSingleton<ChannelService>();
         serviceCollection.AddSingleton<SeasonService>();
         serviceCollection.AddSingleton<AppsService>();
         serviceCollection.AddSingleton<PartyChat>();

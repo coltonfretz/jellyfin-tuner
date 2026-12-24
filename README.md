@@ -26,6 +26,7 @@ Every part is off until you set it up.
 - **Radio:** your own internet radio stations on a tuning dial, grouped by genre. Favorites, search, a dice for a random station, song titles, a mini player and media keys.
 - **Jamendo:** Creative Commons music by genre, with **Keep** to save a track to your library (when the artist allows it).
 - **Surf TV:** flip channels like cable. Free channels from Dispatcharr and antenna channels from an HDHomeRun. Pausing (or the browser pausing it in a background tab) shows a play button, and coming back picks up live again.
+- **Your own channels (optional):** turn a playlist of movies and shows into an always-on Surf TV channel. It plays shuffled around the clock, everyone sees the same thing at the same time, and an "Up next" card runs between shows. Give a channel dates and it's only there in season. Nothing runs while nobody watches.
 - **Music (optional):** Search (with All / Artists / Albums / Songs filters and a dice that plays a random song), Catalog (with a **New playlist** card), Now Playing (with lyrics) and Radio tabs. A heart on every song line, genres link to their page, and the song on Jellyfin's media bar opens Now Playing. Optional **Don't see a song? Request it** box: Spotify and YouTube links go to a Discord channel through a webhook only the server knows.
 
 **Sections**
@@ -119,6 +120,7 @@ Six tabs. **Turn off the pages** (below them) hides everything without uninstall
 | Jamendo client ID | Free from [devportal.jamendo.com](https://devportal.jamendo.com). Client ID only, never the secret. Empty: no Jamendo. |
 | Keep folder | A writable folder inside a Music library, e.g. `/media/Music/Jamendo`. Empty: no Keep. |
 | Dispatcharr URL + API key | Surf TV's free channels and guide. The key never reaches browsers. |
+| Channels from playlists | `number=name\|playlist\|dates`, separated by semicolons, e.g. `3=Holiday\|Holiday Channel\|12-01..01-01`. The playlist's picture is the logo. Everyone with an account can watch what's in it, whatever libraries they can see. |
 | HDHomeRun address | Surf TV's antenna channels, e.g. `http://192.168.1.50`. |
 | Antenna hide / rename | Hide by number (`7.3,23.3`); rename (`7.1=PBS;12.1=NBC`). |
 
