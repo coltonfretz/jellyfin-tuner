@@ -2,7 +2,8 @@
  * Tuner Music: a simpler front page for the music library in jellyfin-web, in the spirit of
  * Apple Music. Tabs: Search (genre tiles and a search box, the first thing you see),
  * Catalog (a daily Spotlight, playlists, a row per decade, a few genre-and-decade shelves
- * that change every day, and everything A to Z), Now Playing, and Radio (Tuner's radio page).
+ * that change every day, and everything A to Z), Now Playing, DJ Mode (when the server has
+ * the helper; dj/main.js), and Radio (Tuner's radio page).
  *
  * WHY its own page instead of restyling Jellyfin's: Jellyfin's music library opens on a wall
  * of tabs (Albums, Album Artists, Artists, Playlists, Songs, Genres, Suggestions...) and
@@ -36,6 +37,9 @@
     const REQUESTS = !!(me && me.dataset.requests === '1');
     // Checked here for a quick answer; the server checks again and tidies the link.
     const REQUEST_LINK = /^(https?:\/\/)?((open|play)\.spotify\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be)\//i;
+    // DJ Mode (dj/main.js): on when the server has the DJ helper's address set. The value is
+    // the plugin's version, which is part of the scripts' address.
+    const DJ_BASE = me && me.dataset.dj ? new URL(`dj/${me.dataset.dj}/`, me.src).href : '';
     const ROUTE = '#/tuner/music';
     const SHELF_MIN = 8;          // a shelf needs this many albums, or it looks broken
     const DECADE_ALONE = 16;      // a decade needs this many to get its own row (see buckets())
@@ -82,6 +86,7 @@
         shuffle: false, repeat: 'RepeatNone', npPane: 'next', lyrics: {},
         searchTimer: null, searchQ: '', searchF: 'all',
         azMode: 'albums',
+        dj: null, djLoading: null, djStarting: false,   // dj/main.js once loaded
     };
 
     // ---------- small helpers ----------
@@ -253,6 +258,7 @@
     }
 
     async function command(path, params, body) {
+        if (djOn()) { M.dj.command(path.replace('Playing/', ''), params && params.seekPositionTicks); return true; }
         for (const fresh of [false, true]) {
             const sid = await sessionId(fresh);
             if (!sid) continue;
@@ -270,12 +276,66 @@
         const from = Math.max(0, Math.min(start, ids.length - MAX_QUEUE));
         const slice = ids.slice(from, from + MAX_QUEUE);
         if (window.Tuner && window.Tuner.stopRadio) window.Tuner.stopRadio();
+        if (djOn()) M.dj.player.stop();
         // A new list plays in the order it was picked (the Shuffle buttons shuffle the list
         // itself before sending it), so Now Playing's shuffle goes back to off.
         if (M.shuffle) { M.shuffle = false; command('Command', null, { Name: 'SetShuffleQueue', Arguments: { ShuffleMode: 'Sorted' } }); }
         M.queueIds = slice;
         const ok = await command('Playing', { playCommand: 'PlayNow', itemIds: slice.join(','), startIndex: start - from });
-        if (ok && M.tab === 'nowplaying') setTimeout(pollNp, 700);
+        if (ok && showsPlaying()) setTimeout(pollNp, 700);
+    }
+
+    // ---------- DJ Mode (dj/main.js has the player) ----------
+
+    const djOn = () => !!(M.dj && M.dj.player.playing);
+    const showsPlaying = () => !!M.active && (M.tab === 'nowplaying' || M.tab === 'dj');
+
+    function loadDj() {
+        if (!M.djLoading) {
+            M.djLoading = import(DJ_BASE + 'main.js').then((dj) => {
+                M.dj = dj;
+                dj.warm();
+                dj.player.on((what) => {
+                    if (what === 'tick') return;
+                    if (window.Tuner) window.Tuner.renderMini();
+                    if (showsPlaying()) pollNp();
+                });
+                return dj;
+            });
+            M.djLoading.catch(() => { M.djLoading = null; });   // try again next time
+        }
+        return M.djLoading;
+    }
+
+    // seed: a song to start from (what's playing carries on in the set, from the same spot).
+    async function startDj(btn, seed) {
+        if (M.djStarting) return;
+        M.djStarting = true;
+        btn.classList.add('tnm-busy');
+        try {
+            const dj = await loadDj();
+            const set = await dj.getSet(seed);
+            if (!set.items.length || (seed && set.items.length < 2)) throw Object.assign(new Error('no set'), { status: 404 });
+            const s = seed ? await jellyfinSession() : null;
+            const at = s && s.NowPlayingItem && s.NowPlayingItem.Id === seed ? (s.PlayState.PositionTicks || 0) / 1e7 : 0;
+            if (window.Tuner) { window.Tuner.stopRadio(); await window.Tuner.stopJellyfin(); }
+            dj.play(set.items, set.refill, at);
+        } catch (e) {
+            toast(seed && e.status === 404 ? 'Not enough songs like this one' : "Couldn't start DJ Mode");
+        }
+        M.djStarting = false;
+        btn.classList.remove('tnm-busy');
+    }
+
+    // For tuner.js's small player in the corner.
+    function djNow() {
+        if (!djOn()) return null;
+        const s = M.dj.player.current;
+        return {
+            name: s.Name, artist: (s.Artists && s.Artists.length ? s.Artists.join(', ') : s.AlbumArtist) || '',
+            art: imgUrl(s.AlbumId, s.AlbumPrimaryImageTag, 120), paused: M.dj.player.paused,
+            toggle: () => M.dj.player.toggle(), stop: () => M.dj.player.stop(),
+        };
     }
 
     const songsOf = (r) => (r.Items || []).map((s) => s.Id);
@@ -313,9 +373,10 @@
         { tab: 'search', label: 'Search', href: ROUTE + '/search' },
         { tab: 'catalog', label: 'Catalog', href: ROUTE + '/catalog' },
         { tab: 'nowplaying', label: 'Now Playing', href: ROUTE + '/nowplaying' },
+        ...(DJ_BASE ? [{ tab: 'dj', label: 'DJ Mode', href: ROUTE + '/dj' }] : []),
         { tab: 'radio', label: 'Radio', href: '#/tuner/radio' },
     ];
-    const TAB_OF = { search: 'search', genre: 'search', genres: 'search', catalog: 'catalog', shelf: 'catalog', nowplaying: 'nowplaying' };
+    const TAB_OF = { search: 'search', genre: 'search', genres: 'search', catalog: 'catalog', shelf: 'catalog', nowplaying: 'nowplaying', dj: 'dj' };
 
     function tabsHtml(active) {
         return `<nav class="tnm-tabs" aria-label="Music">${TABS.map((t) => `<a class="tnm-tab${t.tab === active ? ' on' : ''}" href="${t.href}" data-href="${t.href}"${t.tab === active ? ' aria-current="page"' : ''}>${t.label}</a>`).join('')}</nav>`;
@@ -339,11 +400,16 @@
         M.page = page;
         if (TAB_OF[r.view]) M.tab = TAB_OF[r.view];
         stopNp();
+        if (window.Tuner) window.Tuner.renderMini();
+        if (DJ_BASE) loadDj().catch(() => {});
         const id = ++M.renderId;
         const wrap = $('.tnr-wrap', page);
         wrap.classList.add('tnm-wrap');
         bind(page);
         wrap.innerHTML = tabsHtml(M.tab) + '<div class="tnm-body"><div class="tnm-empty">Loading your music…</div></div>';
+        // On a phone the tabs are wider than the screen: bring the open one into view.
+        const on = $('.tnm-tab.on', wrap);
+        if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2;
         const body = $('.tnm-body', wrap);
         let idx;
         try { idx = await loadIndex(); } catch (e) {
@@ -850,15 +916,32 @@
         M.tickTimer = setInterval(tickNp, 500);
     };
 
-    async function pollNp() {
-        let s = null;
+    if (DJ_BASE) VIEWS.dj = VIEWS.nowplaying;
+
+    // This browser's session: what Jellyfin's player here is playing.
+    async function jellyfinSession() {
         try {
             const list = await get('Sessions', { deviceId: ApiClient.deviceId() });
-            s = (list || []).find((x) => x.UserId === uid()) || null;
+            const s = (list || []).find((x) => x.UserId === uid()) || null;
             if (s) M.sid = s.Id;
-        } catch (e) { /* drawn as idle */ }
+            return s;
+        } catch (e) { return null; }   // drawn as idle
+    }
+
+    async function pollNp() {
+        let s = djOn() ? M.dj.session() : await jellyfinSession();
+        // Asked Jellyfin and DJ Mode started or stopped meanwhile: that wins.
+        const dj = djOn();
+        if (dj) s = M.dj.session();
         const host = $('.tnm-np');
         if (!host) return;
+        host.classList.toggle('tnm-np-dj', dj);
+        if (M.tab === 'dj' && !dj) {
+            M.np = null;
+            drawDjIdle(host, s && s.NowPlayingItem && s.NowPlayingItem.MediaType === 'Audio' ? s.NowPlayingItem : null);
+            return;
+        }
+        delete host.dataset.idle;
         const item = s && s.NowPlayingItem && s.NowPlayingItem.MediaType === 'Audio' ? s.NowPlayingItem : null;
         const prev = M.np;
         M.np = item ? { item, pos: s.PlayState.PositionTicks || 0, paused: !!s.PlayState.IsPaused, at: Date.now(), queue: (s.NowPlayingQueue || []).map((q) => q.Id) } : null;
@@ -872,7 +955,7 @@
         if (!item) { drawNpIdle(host); return; }
         if (prev && prev.item.Id === item.Id && host.dataset.id === item.Id) {
             tickNp(); updateNpButtons();
-            if (shuffleChanged) drawUpNext(item.Id);
+            if (shuffleChanged || (dj && M.np.queue.length !== prev.queue.length)) drawUpNext(item.Id);
             return;
         }
         host.dataset.id = item.Id;
@@ -881,7 +964,7 @@
         host.innerHTML = `<div class="tnm-np-main">
                 ${art(item.AlbumId, item.AlbumPrimaryImageTag, item.Album || item.Name, 'tnm-np-art', 700)}
                 <div class="tnm-np-info">
-                    <div class="tnm-np-title">${esc(item.Name)}</div>
+                    ${dj ? '<div class="tnm-kicker">DJ Mode</div>' : ''}<div class="tnm-np-title">${esc(item.Name)}</div>
                     <div class="tnm-np-sub">${esc(artists)}${item.Album ? ` · ${albumHref ? `<a href="${albumHref}" data-href="${albumHref}">${esc(item.Album)}</a>` : esc(item.Album)}` : ''}</div>
                     <div class="tnm-np-bar" data-act="seek" role="slider" aria-label="Position" tabindex="0"><div class="tnm-np-fill"></div></div>
                     <div class="tnm-np-times"><span class="tnm-np-pos"></span><span class="tnm-np-left"></span></div>
@@ -891,13 +974,17 @@
                         <button type="button" class="tnm-np-play" data-act="np" data-cmd="PlayPause" aria-label="Pause"><span class="material-icons" aria-hidden="true">pause</span></button>
                         <button type="button" data-act="np" data-cmd="NextTrack" aria-label="Next"><span class="material-icons" aria-hidden="true">skip_next</span></button>
                         <button type="button" class="tnm-np-mode tnm-np-repeat" data-act="np-repeat" aria-label="Repeat"><span class="material-icons" aria-hidden="true">repeat</span></button>
-                    </div></div></div>
+                    </div>
+                    ${dj && M.dj.player.canVolume ? `<label class="tnm-np-vol"><span class="material-icons" aria-hidden="true">volume_up</span><input type="range" min="0" max="1" step="0.01" value="${M.dj.player.volume}" aria-label="Volume"></label>` : ''}
+                    </div></div>
             <div class="tnm-np-panes" role="tablist">
                 <button type="button" class="tnm-np-pane" data-act="np-pane" data-pane="next" role="tab">Up next</button>
                 <button type="button" class="tnm-np-pane" data-act="np-pane" data-pane="lyrics" role="tab"${item.HasLyrics === false ? ' hidden' : ''}>Lyrics</button>
             </div>
             <div class="tnm-np-next"></div>
             <div class="tnm-np-lyrics" hidden></div>`;
+        const vol = $('.tnm-np-vol input', host);
+        if (vol) vol.addEventListener('input', () => M.dj.setVolume(Number(vol.value)));
         tickNp(); updateNpButtons();
         drawUpNext(item.Id);
         drawLyrics(item);
@@ -909,7 +996,7 @@
         // The queue we sent wins: jellyfin-web only reports a short window of its queue
         // (3 songs, not always including the current one). The reported one is for music
         // started elsewhere, e.g. from Jellyfin's own pages.
-        let ids = M.queueIds.includes(currentId) ? M.queueIds : np.queue;
+        let ids = !djOn() && M.queueIds.includes(currentId) ? M.queueIds : np.queue;
         const at = ids.indexOf(currentId);
         ids = at >= 0 ? ids.slice(at + 1) : [];
         const host = $('.tnm-np-next');
@@ -930,6 +1017,22 @@
             // Only 25 are shown, but the whole rest of the queue should come along.
             if (songs.length === Math.min(25, ids.length)) M.lists.upnext = ids;
         } catch (e) { host.innerHTML = ''; }
+    }
+
+    // The DJ Mode tab before a set: covers from the library, and Start. With a song playing,
+    // a set can also start from that song.
+    function drawDjIdle(host, song) {
+        const key = song ? song.Id : 'none';
+        if (host.dataset.idle === key) return;
+        host.dataset.idle = key;
+        delete host.dataset.id;
+        M.lyricsFor = null;
+        const rnd = rng('dj' + today());
+        const covers = shuffle(M.index.real.filter((a) => a.tag), rnd).slice(0, 5);
+        host.innerHTML = `<div class="tnm-dj">
+            <div class="tnm-dj-covers" aria-hidden="true">${covers.map((a) => art(a.id, a.tag, a.name, '', 400)).join('')}</div>
+            <div class="tnm-buttons">${button('dj-start', 'Start DJ Mode', 'play_arrow', { primary: true })}
+                ${song ? button('dj-start', `Start from “${esc(song.Name)}”`, 'queue_music', { id: song.Id }) : ''}</div></div>`;
     }
 
     function drawNpIdle(host) {
@@ -1093,7 +1196,10 @@
             case 'shuffle-album': return playAlbum(d.id, true);
             case 'play-playlist': return playPlaylist(d.id, false);
             case 'shuffle-playlist': return playPlaylist(d.id, true);
-            case 'play-song': return playIds(M.lists[d.list] || [], Number(d.i));
+            case 'dj-start': return startDj(el, d.id || undefined);
+            case 'play-song':
+                if (d.list === 'upnext' && djOn()) return M.dj.jump(M.lists.upnext[Number(d.i)]);
+                return playIds(M.lists[d.list] || [], Number(d.i));
             case 'shuffle-genre': return playIds(songsOf(await randomSongs({ GenreIds: d.id })), 0);
             case 'shuffle-artist': return playIds(songsOf(await randomSongs({ ArtistIds: d.id })), 0);
             case 'shuffle-all': return playIds(songsOf(await randomSongs()), 0);
@@ -1143,5 +1249,5 @@
     M.azMode = load('az', 'albums') === 'artists' ? 'artists' : 'albums';
     M.npPane = load('npPane', 'next') === 'lyrics' ? 'lyrics' : 'next';
 
-    window.TunerMusic = { route: ROUTE, show, leave, tabsHtml, bind, classicOn, classicOff, cameFrom: (h) => { M.cameFrom = h; } };
+    window.TunerMusic = { djNow, showsPlaying, route: ROUTE, show, leave, tabsHtml, bind, classicOn, classicOff, cameFrom: (h) => { M.cameFrom = h; } };
 })();

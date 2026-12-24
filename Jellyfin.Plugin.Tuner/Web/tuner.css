@@ -531,6 +531,26 @@ body.tnr-page-active .skinBody .page:not(.tnr-page) { display: none !important; 
 .tnm-ly { margin: 0 0 .55em; color: #fff; }
 .tnm-np-lyrics.timed .tnm-ly { color: var(--tnm-faint); transition: color .2s; }
 .tnm-np-lyrics.timed .tnm-ly.on { color: #fff; }
+.tnm-np-dj .tnm-np-mode { display: none !important; }
+.tnm-np-vol { display: flex; align-items: center; justify-content: center; margin-top: .8em; color: var(--tnm-dim); }
+.tnm-np-vol .material-icons { font-size: 1.3em; margin-right: .6em; }
+.tnm-np-vol input { width: 11em; accent-color: #fff; cursor: pointer; }
+@media (pointer: coarse) { .tnm-np-vol { display: none; } }
+/* DJ Mode before a set: covers fanned out like records pulled from a crate. */
+.tnm-dj { display: flex; flex-direction: column; align-items: center; padding: 3em 0 2em; }
+.tnm-dj-covers { display: flex; justify-content: center; margin-bottom: 2.6em; }
+.tnm-dj-covers .tnm-art { width: 11em; width: min(11em, 26vw); flex-shrink: 0; box-shadow: 0 8px 26px rgba(0, 0, 0, .5); }
+.tnm-dj-covers .tnm-art + .tnm-art { margin-left: -3.4em; margin-left: max(-3.4em, -8vw); }
+.tnm-dj-covers .tnm-art:nth-child(1) { transform: rotate(-12deg) translateY(1.5em); }
+.tnm-dj-covers .tnm-art:nth-child(2) { transform: rotate(-6deg) translateY(.4em); z-index: 1; }
+.tnm-dj-covers .tnm-art:nth-child(3) { z-index: 2; }
+.tnm-dj-covers .tnm-art:nth-child(4) { transform: rotate(6deg) translateY(.4em); z-index: 1; }
+.tnm-dj-covers .tnm-art:nth-child(5) { transform: rotate(12deg) translateY(1.5em); }
+.tnm-dj .tnm-buttons { justify-content: center; }
+.tnm-dj .tnm-buttons > * { margin: 0 .3em .5em; max-width: 90vw; }
+.tnm-busy { opacity: .6; pointer-events: none; }
+.tnm-busy > .material-icons { animation: tnm-pulse 1s ease-in-out infinite alternate; }
+@keyframes tnm-pulse { to { opacity: .25; } }
 .tnm-np-idle { text-align: center; padding: 4em 1em; color: var(--tnm-dim); }
 .tnm-np-idle > .material-icons { font-size: 4em; opacity: .5; }
 .tnm-np-idle h2 { color: #fff; font-weight: 500; margin: .4em 0 .2em; }

@@ -238,6 +238,10 @@
                         <div class="fieldDescription">Anything shorter is treated as a single and left off the album shelves. It still shows up in Search and on the artist's page.</div>
                     </div>
                     <div class="inputContainer">
+                        <input is="emby-input" type="url" id="DjUrl" label="DJ Mode: helper address" placeholder="http://fretzpod-dj:8080" />
+                        <div class="fieldDescription">Set: a DJ Mode tab that plays songs that go together and blends them. Needs Fretzpod's DJ helper. Only the server uses the address.</div>
+                    </div>
+                    <div class="inputContainer">
                         <input is="emby-input" type="password" id="SongRequestWebhook" label="Song requests: Discord webhook" autocomplete="off" />
                         <div class="fieldDescription" id="tnrHookState">Set: Search gets a "Don't see a song? Request it" box for Spotify and YouTube links, posted to this Discord channel. Only the server uses it.</div>
                     </div>
@@ -419,6 +423,7 @@
                         appsBox.innerHTML = '';
                         (config.Apps || []).forEach(addAppBox);
                         page.querySelector('#MusicMinSongs').value = config.MusicMinSongs || 4;
+                        page.querySelector('#DjUrl').value = config.DjUrl || '';
                         page.querySelector('#ShuffleLibraryTileDays').value = config.ShuffleLibraryTileDays == null ? 3 : config.ShuffleLibraryTileDays;
                         Dashboard.hideLoadingMsg();
                     });
@@ -460,6 +465,7 @@
                         config.GetApps = page.querySelector('#GetApps').checked;
                         config.SyncPlayChat = page.querySelector('#SyncPlayChat').checked;
                         config.Apps = readApps();
+                        config.DjUrl = page.querySelector('#DjUrl').value.trim();
                         config.MusicMinSongs = Math.min(50, Math.max(1, parseInt(page.querySelector('#MusicMinSongs').value, 10) || 4));
                         var days = parseInt(page.querySelector('#ShuffleLibraryTileDays').value, 10);
                         config.ShuffleLibraryTileDays = isNaN(days) ? 3 : Math.max(0, days);

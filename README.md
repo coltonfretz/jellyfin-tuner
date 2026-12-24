@@ -27,7 +27,7 @@ Every part is off until you set it up.
 - **Jamendo:** Creative Commons music by genre, with **Keep** to save a track to your library (when the artist allows it).
 - **Surf TV:** flip channels like cable. Free channels from Dispatcharr and antenna channels from an HDHomeRun. Pausing (or the browser pausing it in a background tab) shows a play button, and coming back picks up live again.
 - **Your own channels (optional):** turn a playlist of movies and shows into an always-on Surf TV channel. It plays shuffled around the clock, everyone sees the same thing at the same time, and an "Up next" card runs between shows. Give a channel dates and it's only there in season. Nothing runs while nobody watches.
-- **Music (optional):** Search (with All / Artists / Albums / Songs filters and a dice that plays a random song), Catalog (with a **New playlist** card), Now Playing (with lyrics) and Radio tabs. A heart on every song line, genres link to their page, and the song on Jellyfin's media bar opens Now Playing. Optional **Don't see a song? Request it** box: Spotify and YouTube links go to a Discord channel through a webhook only the server knows.
+- **Music (optional):** Search (with All / Artists / Albums / Songs filters and a dice that plays a random song), Catalog (with a **New playlist** card), Now Playing (with lyrics) and Radio tabs, plus **DJ Mode** when set up. A heart on every song line, genres link to their page, and the song on Jellyfin's media bar opens Now Playing. Optional **Don't see a song? Request it** box: Spotify and YouTube links go to a Discord channel through a webhook only the server knows.
 
 **Sections**
 
@@ -129,6 +129,7 @@ Six tabs. **Turn off the pages** (below them) hides everything without uninstall
 | Setting | What it does |
 |---|---|
 | Music page | On/off, plus the fewest songs that count as an album (default 4). |
+| DJ Mode: helper address | Where [Fretzpod](https://github.com/coltonfretz/fretzpod)'s DJ helper answers, as this server reaches it. Adds a DJ Mode tab: songs that go together, each blended into the next. Empty: no tab. |
 | TV section | On/off, plus the TV library for the Classics tab. |
 | Movies section | On/off, plus the movie library for the Classics tab. |
 | Request site address | Your Seerr or Jellyseerr address. Empty: no Request link. |
@@ -192,7 +193,7 @@ https://ice1.somafm.com/metal-128-mp3
 - Genres come from the songs' own tags. Genres under 8 albums share a **More genres** tile.
 - Decades with under 16 albums fold into one "Before ..." row.
 - Daily picks (Spotlight, shelf order) are the same for everyone and change each day. Nothing is stored.
-- Plays through Jellyfin's own player, so the queue, casting and lock screen work. No play history is used.
+- Plays through Jellyfin's own player, so the queue, casting and lock screen work. DJ Mode is the exception: it needs its own player to blend songs, so it can't cast and isn't in play history. No play history is used.
 
 **Seasonal tiles**
 

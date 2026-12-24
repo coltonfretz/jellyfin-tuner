@@ -136,7 +136,8 @@ public class ScriptInjectionStartupFilter : IStartupFilter
                     var min = Math.Clamp(config.MusicMinSongs, 1, 50);
                     // data-requests only says the box should show; the webhook stays on the server.
                     var req = string.IsNullOrWhiteSpace(config.SongRequestWebhook) ? "0" : "1";
-                    tags += $"<script src=\"../Tuner/music.js?v={v}\" data-min-songs=\"{min}\" data-requests=\"{req}\" defer></script>";
+                    var dj = Api.DjController.Helper is null ? string.Empty : $" data-dj=\"{v}\"";
+                    tags += $"<script src=\"../Tuner/music.js?v={v}\" data-min-songs=\"{min}\" data-requests=\"{req}\"{dj} defer></script>";
                 }
 
                 if (Services.BooksService.Enabled)

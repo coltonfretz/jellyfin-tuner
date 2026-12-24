@@ -171,6 +171,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public int MusicMinSongs { get; set; } = 4;
 
     /// <summary>
+    /// Address of Fretzpod's DJ helper (dj/dj.py in that project), as this server reaches it.
+    /// Adds a DJ Mode tab to the Music page. Empty: no tab. Only the server talks to it
+    /// (<see cref="Api.DjController"/>).
+    /// </summary>
+    public string DjUrl { get; set; } = string.Empty;
+
+    /// <summary>
     /// One TV section: the top bar's TV link opens Surf, with tabs for Jellyfin's Live TV page
     /// ("Guide") and the TV library named in <see cref="TvClassicsLibrary"/> ("Classics").
     /// Live TV and that library leave the top bar and side menu. Jellyfin's own pages are kept

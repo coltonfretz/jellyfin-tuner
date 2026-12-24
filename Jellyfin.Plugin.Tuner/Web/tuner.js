@@ -836,6 +836,8 @@
             document.body.appendChild(m);
         }
         const p = S.playing;
+        const dj = !p && music() ? music().djNow() : null;
+        if (dj && !(S.active === 'music' && music().showsPlaying())) { drawDjMini(m, dj); return; }
         if (!p || S.pageVisible) { m.classList.remove('show'); return; }
         const a = audio();
         const name = p.kind === 'live' ? p.station.name : `Jamendo ${p.genre.name}`;
@@ -849,6 +851,21 @@
         m.querySelectorAll('.tnr-tile, .tnr-mini-text').forEach((el) => el.addEventListener('click', () => { location.hash = ROUTE; }));
         $('.tnr-mplay', m).addEventListener('click', togglePlay);
         $('.tnr-mstop', m).addEventListener('click', stop);
+    }
+
+    // DJ Mode (music.js) has no bar of its own either, so it borrows the radio's.
+    function drawDjMini(m, dj) {
+        m.innerHTML = `<div class="tnr-tile" style="${dj.art ? bgImage(dj.art) : 'background-color:#455A64'}"></div>
+            <div class="tnr-mini-text"><div class="tnr-mini-name">${esc(dj.name)}</div><div class="tnr-mini-title">${esc(dj.artist)}</div></div>
+            <button class="tnr-btn tnr-mplay" aria-label="${dj.paused ? 'Play' : 'Pause'}"><span class="material-icons">${dj.paused ? 'play_arrow' : 'pause'}</span></button>
+            <button class="tnr-btn tnr-mstop" aria-label="Stop"><span class="material-icons">close</span></button>`;
+        m.classList.add('show');
+        m.querySelectorAll('.tnr-tile, .tnr-mini-text').forEach((el) => el.addEventListener('click', () => {
+            history.pushState({ page: 'tuner-music' }, 'Music', MUSIC_ROUTE + '/dj');
+            route();
+        }));
+        $('.tnr-mplay', m).addEventListener('click', dj.toggle);
+        $('.tnr-mstop', m).addEventListener('click', dj.stop);
     }
 
     // =====================================================================
@@ -2739,6 +2756,8 @@
         route,
         go: (kind) => go(kind)(),
         toast,
+        renderMini,
+        stopJellyfin,
         stopRadio: () => { if (S.playing) stop(); },
         toggleRadio: () => togglePlay(),
         radio: () => {
